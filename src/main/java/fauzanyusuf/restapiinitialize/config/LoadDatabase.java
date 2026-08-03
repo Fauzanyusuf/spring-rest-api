@@ -1,5 +1,10 @@
-package fauzanyusuf.restapiinitialize.payroll;
+package fauzanyusuf.restapiinitialize.config;
 
+import fauzanyusuf.restapiinitialize.entity.Employee;
+import fauzanyusuf.restapiinitialize.entity.Order;
+import fauzanyusuf.restapiinitialize.entity.Status;
+import fauzanyusuf.restapiinitialize.repository.EmployeeRepository;
+import fauzanyusuf.restapiinitialize.repository.OrderRepository;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;

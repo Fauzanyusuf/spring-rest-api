@@ -1,5 +1,11 @@
-package fauzanyusuf.restapiinitialize.payroll;
+package fauzanyusuf.restapiinitialize.controller;
 
+import fauzanyusuf.restapiinitialize.dto.EmployeeRequest;
+import fauzanyusuf.restapiinitialize.dto.EmployeeResponse;
+import fauzanyusuf.restapiinitialize.entity.Employee;
+import fauzanyusuf.restapiinitialize.exception.EmployeeNotFoundException;
+import fauzanyusuf.restapiinitialize.repository.EmployeeRepository;
+import jakarta.validation.Valid;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.IanaLinkRelations;
@@ -13,10 +19,9 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 @RestController
-public class EmployeeController {
+class EmployeeController {
 
     private final EmployeeRepository repository;
-
     private final EmployeeModelAssembler assembler;
 
     EmployeeController(EmployeeRepository repository, EmployeeModelAssembler assembler) {
@@ -24,12 +29,10 @@ public class EmployeeController {
         this.assembler = assembler;
     }
 
-    // Aggregate root
-    // tag::get-aggregate-root[]
     @GetMapping("/employees")
-    CollectionModel<EntityModel<Employee>> all() {
+    CollectionModel<EntityModel<EmployeeResponse>> all() {
 
-        List<EntityModel<Employee>> employees = repository.findAll()
+        List<EntityModel<EmployeeResponse>> employees = repository.findAll()
                 .stream()
                 .map(assembler::toModel)
                 .collect(Collectors.toList());
@@ -37,18 +40,19 @@ public class EmployeeController {
         return CollectionModel.of(employees,
                 linkTo(methodOn(EmployeeController.class).all()).withSelfRel());
     }
-    // end::get-aggregate-root[]
 
     @PostMapping("/employees")
-    ResponseEntity<?> newEmployee(@RequestBody Employee newEmployee) {
+    ResponseEntity<EntityModel<EmployeeResponse>> newEmployee(@Valid @RequestBody EmployeeRequest request) {
 
-        EntityModel<Employee> entityModel = assembler.toModel(repository.save(newEmployee));
+        Employee saved = repository.save(new Employee(request.firstName(), request.lastName(), request.role()));
+
+        EntityModel<EmployeeResponse> entityModel = assembler.toModel(saved);
 
         return ResponseEntity.created(entityModel.getRequiredLink(IanaLinkRelations.SELF).toUri()).body(entityModel);
     }
 
     @GetMapping("/employees/{id}")
-    EntityModel<Employee> one(@PathVariable Long id) {
+    EntityModel<EmployeeResponse> one(@PathVariable Long id) {
 
         Employee employee = repository.findById(id)
                 .orElseThrow(() -> new EmployeeNotFoundException(id));
@@ -57,31 +61,24 @@ public class EmployeeController {
     }
 
     @PutMapping("/employees/{id}")
-    ResponseEntity<?> replaceEmployee(@RequestBody Employee newEmployee, @PathVariable Long id) {
+    EntityModel<EmployeeResponse> replaceEmployee(@Valid @RequestBody EmployeeRequest request, @PathVariable Long id) {
 
-        Employee updatedEmployee = repository.findById(id)
+        Employee updated = repository.findById(id)
                 .map(employee -> {
-                    employee.setName(newEmployee.getName());
-                    employee.setRole(newEmployee.getRole());
+                    employee.setFirstName(request.firstName());
+                    employee.setLastName(request.lastName());
+                    employee.setRole(request.role());
 
                     return repository.save(employee);
                 })
-                .orElseGet(() -> repository.save(newEmployee));
+                .orElseGet(() -> repository.save(new Employee(request.firstName(), request.lastName(), request.role())));
 
-        EntityModel<Employee> entityModel = assembler.toModel(updatedEmployee);
-
-        return ResponseEntity
-                .created(entityModel.getRequiredLink(IanaLinkRelations.SELF).toUri())
-                .body(entityModel);
-
+        return assembler.toModel(updated);
     }
 
     @DeleteMapping("/employees/{id}")
-    ResponseEntity<?> deleteEmployee(@PathVariable Long id) {
+    void deleteEmployee(@PathVariable Long id) {
         repository.deleteById(id);
-
-        return ResponseEntity.noContent().build();
     }
-
 
 }

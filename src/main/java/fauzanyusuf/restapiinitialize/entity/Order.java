@@ -1,4 +1,4 @@
-package fauzanyusuf.restapiinitialize.payroll;
+package fauzanyusuf.restapiinitialize.entity;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -13,7 +13,7 @@ import java.util.Objects;
 @Entity
 @NoArgsConstructor
 @Table(name = "CUSTOMER_ORDER")
-class Order {
+public class Order {
 
     @Getter
     @Setter
@@ -27,8 +27,8 @@ class Order {
     @Getter
     @Setter
     private Status status;
-    
-    Order(String description, Status status) {
+
+    public Order(String description, Status status) {
         this.description = description;
         this.status = status;
     }

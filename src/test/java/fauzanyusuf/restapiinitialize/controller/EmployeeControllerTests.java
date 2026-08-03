@@ -1,0 +1,115 @@
+package fauzanyusuf.restapiinitialize.controller;
+
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.client.RestTestClient;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureRestTestClient
+class EmployeeControllerTests {
+
+    @Autowired
+    private RestTestClient client;
+
+    @Test
+    void createEmployeeShouldReturnCreatedWithId() {
+        client.post().uri("/employees")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("""
+                        {"firstName":"Joshua","lastName":"Suherman","role":"Superman"}
+                        """)
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody()
+                .jsonPath("$.id").exists()
+                .jsonPath("$.firstName").isEqualTo("Joshua")
+                .jsonPath("$.lastName").isEqualTo("Suherman")
+                .jsonPath("$.name").isEqualTo("Joshua Suherman")
+                .jsonPath("$.role").isEqualTo("Superman")
+                .jsonPath("$._links.self.href").value(href ->
+                        assertTrue(href.toString().matches("http://localhost:\\d+/employees/\\d+"),
+                                "self link should point to the created employee, but was: " + href));
+    }
+
+    @Test
+    void createdEmployeeShouldAppearInCollection() {
+        client.post().uri("/employees")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("""
+                        {"firstName":"Ayu","lastName":"Safitri","role":"Tester"}
+                        """)
+                .exchange()
+                .expectStatus().isCreated();
+
+        String body = new String(client.get().uri("/employees").exchange()
+                .expectStatus().isOk()
+                .returnResult()
+                .getResponseBodyContent(), StandardCharsets.UTF_8);
+
+        List<String> names = JsonPath.read(body, "$._embedded.employeeList[*].name");
+        assertTrue(names.contains("Ayu Safitri"), "created employee should be in the collection");
+    }
+
+    @Test
+    void getEmployeeNotFoundShouldReturnProblemDetail() {
+        client.get().uri("/employees/{id}", 999999L)
+                .exchange()
+                .expectStatus().isNotFound()
+                .expectBody()
+                .jsonPath("$.status").isEqualTo(404)
+                .jsonPath("$.title").isEqualTo("Not Found")
+                .jsonPath("$.detail").isEqualTo("Employee not found with id 999999");
+    }
+
+    @Test
+    void replaceEmployeeShouldUpdateAllFields() {
+        Integer id = createEmployee("Rina", "Melati", "Analyst");
+
+        client.put().uri("/employees/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("""
+                        {"firstName":"Rina","lastName":"Melati Putri","role":"Senior Analyst"}
+                        """)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.firstName").isEqualTo("Rina")
+                .jsonPath("$.lastName").isEqualTo("Melati Putri")
+                .jsonPath("$.name").isEqualTo("Rina Melati Putri")
+                .jsonPath("$.role").isEqualTo("Senior Analyst");
+    }
+
+    @Test
+    void createEmployeeWithBlankFieldsShouldReturnBadRequest() {
+        client.post().uri("/employees")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("""
+                        {"firstName":"","lastName":"","role":""}
+                        """)
+                .exchange()
+                .expectStatus().isBadRequest();
+    }
+
+    private Integer createEmployee(String firstName, String lastName, String role) {
+        byte[] body = client.post().uri("/employees")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("""
+                        {"firstName":"%s","lastName":"%s","role":"%s"}
+                        """.formatted(firstName, lastName, role))
+                .exchange()
+                .expectStatus().isCreated()
+                .returnResult()
+                .getResponseBodyContent();
+        return JsonPath.read(new String(body, StandardCharsets.UTF_8), "$.id");
+    }
+}

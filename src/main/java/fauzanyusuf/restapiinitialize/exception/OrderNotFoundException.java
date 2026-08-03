@@ -1,8 +1,8 @@
-package fauzanyusuf.restapiinitialize.payroll;
+package fauzanyusuf.restapiinitialize.exception;
 
 public class OrderNotFoundException extends RuntimeException {
 
-    OrderNotFoundException(Long id) {
+    public OrderNotFoundException(Long id) {
         super("Could not find order with id " + id);
     }
 

@@ -1,8 +1,8 @@
-package fauzanyusuf.restapiinitialize.payroll;
+package fauzanyusuf.restapiinitialize.exception;
 
 public class EmployeeNotFoundException extends RuntimeException {
 
-    EmployeeNotFoundException(Long id) {
+    public EmployeeNotFoundException(Long id) {
         super("Employee not found with id " + id);
     }
 
