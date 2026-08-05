@@ -3,4 +3,7 @@ package fauzanyusuf.restapiinitialize.repository;
 import fauzanyusuf.restapiinitialize.entity.Employee;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface EmployeeRepository extends JpaRepository<Employee, Long> {}
+public interface EmployeeRepository extends JpaRepository<Employee, Long> {
+
+  boolean existsByFirstNameAndLastName(String firstName, String lastName);
+}
