@@ -257,6 +257,8 @@ class EmployeeControllerTests {
         .expectStatus()
         .isOk()
         .expectBody()
+        .jsonPath("$._embedded.employeeList.length()")
+        .isEqualTo(1)
         .jsonPath("$._embedded.employeeList[0].role")
         .isEqualTo("UniqueRoleA");
   }
