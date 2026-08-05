@@ -19,10 +19,13 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.util.List;
-import java.util.stream.Collectors;
-import org.springframework.hateoas.CollectionModel;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedResourcesAssembler;
 import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.PagedModel;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -43,19 +46,27 @@ class OrderController {
   @GetMapping
   @Operation(
       summary = "Take all orders",
-      description = "Returns a list of all orders along with navigation links.")
+      description =
+          "Returns a pageable list of all orders along with navigation links. Filter by exact status.")
   @ApiResponses(
       value = {
         @ApiResponse(
             responseCode = "200",
             description = "The order list was successfully retrieved")
       })
-  CollectionModel<EntityModel<OrderResponse>> all() {
+  PagedModel<EntityModel<OrderResponse>> all(
+      @ParameterObject @PageableDefault(size = 20, sort = "id") Pageable pageable,
+      @Parameter(description = "Filter orders by exact status", example = "IN_PROGRESS")
+          @RequestParam(required = false)
+          Status status,
+      PagedResourcesAssembler<Order> pagedAssembler) {
 
-    List<EntityModel<OrderResponse>> orders =
-        orderRepository.findAll().stream().map(assembler::toModel).collect(Collectors.toList());
+    Page<Order> ordersPage =
+        status == null
+            ? orderRepository.findAll(pageable)
+            : orderRepository.findByStatus(status, pageable);
 
-    return CollectionModel.of(orders, linkTo(methodOn(OrderController.class).all()).withSelfRel());
+    return pagedAssembler.toModel(ordersPage, assembler);
   }
 
   @GetMapping("/{id}")
