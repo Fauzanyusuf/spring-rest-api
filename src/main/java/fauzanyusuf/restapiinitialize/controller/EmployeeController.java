@@ -156,8 +156,12 @@ class EmployeeController {
             description = "Employee not found",
             content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
       })
-  void deleteEmployee(
+  ResponseEntity<Void> deleteEmployee(
       @Parameter(description = "Employee ID", example = "1") @PathVariable Long id) {
-    repository.deleteById(id);
+    Employee employee =
+        repository.findById(id).orElseThrow(() -> new EmployeeNotFoundException(id));
+
+    repository.delete(employee);
+    return ResponseEntity.noContent().build();
   }
 }

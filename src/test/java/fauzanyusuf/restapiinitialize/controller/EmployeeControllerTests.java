@@ -138,6 +138,30 @@ class EmployeeControllerTests {
         .isBadRequest();
   }
 
+  @Test
+  void deleteEmployeeShouldReturnNoContent() {
+    Integer id = createEmployee("Budi", "Santoso", "Manager");
+
+    client.delete().uri("/employees/{id}", id).exchange().expectStatus().isNoContent();
+  }
+
+  @Test
+  void deleteEmployeeNotFoundShouldReturnProblemDetail() {
+    client
+        .delete()
+        .uri("/employees/{id}", 999999L)
+        .exchange()
+        .expectStatus()
+        .isNotFound()
+        .expectBody()
+        .jsonPath("$.status")
+        .isEqualTo(404)
+        .jsonPath("$.title")
+        .isEqualTo("Not Found")
+        .jsonPath("$.detail")
+        .isEqualTo("Employee not found with id 999999");
+  }
+
   private Integer createEmployee(String firstName, String lastName, String role) {
     byte[] body =
         client
