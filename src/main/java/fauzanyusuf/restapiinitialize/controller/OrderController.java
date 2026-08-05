@@ -12,6 +12,7 @@ import fauzanyusuf.restapiinitialize.exception.OrderNotFoundException;
 import fauzanyusuf.restapiinitialize.repository.OrderRepository;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Order", description = "Order Status Management Operations")
 @RestController
+@RequestMapping("/orders")
 class OrderController {
 
   private final OrderRepository orderRepository;
@@ -38,7 +40,7 @@ class OrderController {
     this.assembler = assembler;
   }
 
-  @GetMapping("/orders")
+  @GetMapping
   @Operation(
       summary = "Take all orders",
       description = "Returns a list of all orders along with navigation links.")
@@ -56,7 +58,7 @@ class OrderController {
     return CollectionModel.of(orders, linkTo(methodOn(OrderController.class).all()).withSelfRel());
   }
 
-  @GetMapping("/orders/{id}")
+  @GetMapping("/{id}")
   @Operation(
       summary = "Retrieve an order by ID",
       description = "Retrieves order data for the specified ID.")
@@ -75,13 +77,16 @@ class OrderController {
     return assembler.toModel(order);
   }
 
-  @PostMapping("/orders")
+  @PostMapping
   @Operation(
       summary = "Create a new order",
       description = "Create a new order with an initial status of IN_PROGRESS.")
   @ApiResponses(
       value = {
-        @ApiResponse(responseCode = "201", description = "The order was successfully placed"),
+        @ApiResponse(
+            responseCode = "201",
+            description = "The order was successfully placed",
+            headers = @Header(name = "Location", description = "Link to the created order")),
         @ApiResponse(
             responseCode = "400",
             description = "Invalid request body (required field is empty)",
@@ -96,7 +101,7 @@ class OrderController {
         .body(assembler.toModel(saved));
   }
 
-  @PutMapping("/orders/{id}/complete")
+  @PutMapping("/{id}/complete")
   @Operation(
       summary = "Complete the order",
       description =
@@ -127,7 +132,7 @@ class OrderController {
     return ResponseEntity.ok(assembler.toModel(orderRepository.save(order)));
   }
 
-  @DeleteMapping("/orders/{id}/cancel")
+  @DeleteMapping("/{id}/cancel")
   @Operation(
       summary = "Cancel order",
       description =

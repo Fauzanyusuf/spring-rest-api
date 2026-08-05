@@ -10,6 +10,7 @@ import fauzanyusuf.restapiinitialize.exception.EmployeeNotFoundException;
 import fauzanyusuf.restapiinitialize.repository.EmployeeRepository;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Employee", description = "CRUD Operations for Employee Data")
 @RestController
+@RequestMapping("/employees")
 class EmployeeController {
 
   private final EmployeeRepository repository;
@@ -37,7 +39,7 @@ class EmployeeController {
     this.assembler = assembler;
   }
 
-  @GetMapping("/employees")
+  @GetMapping
   @Operation(
       summary = "Select all employees",
       description = "Return a list of all employees along with navigation links.")
@@ -56,7 +58,7 @@ class EmployeeController {
         employees, linkTo(methodOn(EmployeeController.class).all()).withSelfRel());
   }
 
-  @PostMapping("/employees")
+  @PostMapping
   @Operation(
       summary = "Create a new employee",
       description = "Create a new employee and restore the saved data.")
@@ -64,7 +66,8 @@ class EmployeeController {
       value = {
         @ApiResponse(
             responseCode = "201",
-            description = "The employee has been successfully created"),
+            description = "The employee has been successfully created",
+            headers = @Header(name = "Location", description = "Link to the created employee")),
         @ApiResponse(
             responseCode = "400",
             description = "Invalid request body (required field is empty)",
@@ -82,7 +85,7 @@ class EmployeeController {
         .body(entityModel);
   }
 
-  @GetMapping("/employees/{id}")
+  @GetMapping("/{id}")
   @Operation(
       summary = "Retrieve an employee by ID",
       description = "Retrieve employee data based on the given ID.")
@@ -103,7 +106,7 @@ class EmployeeController {
     return assembler.toModel(employee);
   }
 
-  @PutMapping("/employees/{id}")
+  @PutMapping("/{id}")
   @Operation(
       summary = "Replace all employee data",
       description =
@@ -113,36 +116,42 @@ class EmployeeController {
         @ApiResponse(responseCode = "200", description = "The employee was successfully replaced"),
         @ApiResponse(
             responseCode = "201",
-            description = "A new employee has been successfully created"),
+            description = "A new employee has been successfully created",
+            headers = @Header(name = "Location", description = "Link to the created employee")),
         @ApiResponse(
             responseCode = "400",
             description = "Invalid request body (required field is empty)",
             content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
       })
-  EntityModel<EmployeeResponse> replaceEmployee(
+  ResponseEntity<EntityModel<EmployeeResponse>> replaceEmployee(
       @Valid @RequestBody EmployeeRequest request,
       @Parameter(description = "Employee ID", example = "1") @PathVariable Long id) {
 
-    Employee updated =
-        repository
-            .findById(id)
-            .map(
-                employee -> {
-                  employee.setFirstName(request.firstName());
-                  employee.setLastName(request.lastName());
-                  employee.setRole(request.role());
+    Employee existingEmployee = repository.findById(id).orElse(null);
 
-                  return repository.save(employee);
-                })
-            .orElseGet(
-                () ->
-                    repository.save(
-                        new Employee(request.firstName(), request.lastName(), request.role())));
+    if (existingEmployee != null) {
+      existingEmployee.setFirstName(request.firstName());
+      existingEmployee.setLastName(request.lastName());
+      existingEmployee.setRole(request.role());
+    }
 
-    return assembler.toModel(updated);
+    Employee saved =
+        repository.save(
+            existingEmployee != null
+                ? existingEmployee
+                : new Employee(request.firstName(), request.lastName(), request.role()));
+
+    EntityModel<EmployeeResponse> entityModel = assembler.toModel(saved);
+
+    if (existingEmployee == null) {
+      return ResponseEntity.created(entityModel.getRequiredLink(IanaLinkRelations.SELF).toUri())
+          .body(entityModel);
+    }
+
+    return ResponseEntity.ok(entityModel);
   }
 
-  @DeleteMapping("/employees/{id}")
+  @DeleteMapping("/{id}")
   @Operation(
       summary = "Delete employee",
       description = "Delete the employee with the specified ID.")

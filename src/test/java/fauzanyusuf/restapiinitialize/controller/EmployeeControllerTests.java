@@ -124,6 +124,32 @@ class EmployeeControllerTests {
   }
 
   @Test
+  void replaceEmployeeWithUnknownIdShouldReturnCreatedWithLocation() {
+    client
+        .put()
+        .uri("/employees/{id}", 999888L)
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(
+            """
+                        {"firstName":"Dewi","lastName":"Anggraini","role":"Intern"}
+                        """)
+        .exchange()
+        .expectStatus()
+        .isCreated()
+        .expectHeader()
+        .exists("Location")
+        .expectBody()
+        .jsonPath("$.id")
+        .exists()
+        .jsonPath("$.firstName")
+        .isEqualTo("Dewi")
+        .jsonPath("$.lastName")
+        .isEqualTo("Anggraini")
+        .jsonPath("$.role")
+        .isEqualTo("Intern");
+  }
+
+  @Test
   void createEmployeeWithBlankFieldsShouldReturnBadRequest() {
     client
         .post()
