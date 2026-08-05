@@ -1,5 +1,6 @@
 package fauzanyusuf.restapiinitialize.controller;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.jayway.jsonpath.JsonPath;
@@ -186,6 +187,105 @@ class EmployeeControllerTests {
         .isEqualTo("Not Found")
         .jsonPath("$.detail")
         .isEqualTo("Employee not found with id 999999");
+  }
+
+  @Test
+  void createEmployeeShouldPersistAddress() {
+    client
+        .post()
+        .uri("/employees")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(
+            """
+                        {"firstName":"Sari","lastName":"Dewi","role":"Designer","address":"Jl. Melati No. 5"}
+                        """)
+        .exchange()
+        .expectStatus()
+        .isCreated()
+        .expectBody()
+        .jsonPath("$.address")
+        .isEqualTo("Jl. Melati No. 5");
+  }
+
+  @Test
+  void replaceEmployeeShouldUpdateAddress() {
+    Integer id = createEmployee("Rudi", "Hartono", "Analyst");
+
+    client
+        .put()
+        .uri("/employees/{id}", id)
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(
+            """
+                        {"firstName":"Rudi","lastName":"Hartono","role":"Analyst","address":"Jl. Kenanga No. 9"}
+                        """)
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectBody()
+        .jsonPath("$.address")
+        .isEqualTo("Jl. Kenanga No. 9");
+  }
+
+  @Test
+  void employeeListShouldBePaged() {
+    client
+        .get()
+        .uri("/employees")
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectBody()
+        .jsonPath("$.page.number")
+        .isEqualTo(0)
+        .jsonPath("$.page.size")
+        .isEqualTo(20)
+        .jsonPath("$._links.self.href")
+        .exists()
+        .jsonPath("$._embedded.employeeList")
+        .isArray();
+  }
+
+  @Test
+  void employeeListShouldFilterByRole() {
+    createEmployee("Zizi", "Zahra", "UniqueRoleA");
+
+    client
+        .get()
+        .uri("/employees?role=UniqueRoleA")
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectBody()
+        .jsonPath("$._embedded.employeeList[0].role")
+        .isEqualTo("UniqueRoleA");
+  }
+
+  @Test
+  void employeeListShouldSortByRoleDescending() {
+    createEmployee("A", "B", "AlphaRole");
+    createEmployee("C", "D", "BravoRole");
+    createEmployee("E", "F", "CharlieRole");
+
+    String body =
+        new String(
+            client
+                .get()
+                .uri("/employees?sort=role,desc&size=100")
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .returnResult()
+                .getResponseBodyContent(),
+            StandardCharsets.UTF_8);
+
+    List<String> roles = JsonPath.read(body, "$._embedded.employeeList[*].role");
+    assertFalse(roles.isEmpty(), "expected at least one employee");
+    for (int i = 1; i < roles.size(); i++) {
+      assertTrue(
+          roles.get(i - 1).compareTo(roles.get(i)) >= 0,
+          "roles should be sorted descending: " + roles);
+    }
   }
 
   private Integer createEmployee(String firstName, String lastName, String role) {

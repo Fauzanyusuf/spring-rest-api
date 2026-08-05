@@ -1,8 +1,5 @@
 package fauzanyusuf.restapiinitialize.controller;
 
-import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
-import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
-
 import fauzanyusuf.restapiinitialize.dto.EmployeeRequest;
 import fauzanyusuf.restapiinitialize.dto.EmployeeResponse;
 import fauzanyusuf.restapiinitialize.entity.Employee;
@@ -17,11 +14,14 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.util.List;
-import java.util.stream.Collectors;
-import org.springframework.hateoas.CollectionModel;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedResourcesAssembler;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.IanaLinkRelations;
+import org.springframework.hateoas.PagedModel;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -42,20 +42,29 @@ class EmployeeController {
   @GetMapping
   @Operation(
       summary = "Select all employees",
-      description = "Return a list of all employees along with navigation links.")
+      description =
+          "Return a pageable list of all employees along with navigation links. Filter by role (partial, case-insensitive match).")
   @ApiResponses(
       value = {
         @ApiResponse(
             responseCode = "200",
             description = "The employee list was successfully retrieved")
       })
-  CollectionModel<EntityModel<EmployeeResponse>> all() {
+  PagedModel<EntityModel<EmployeeResponse>> all(
+      @ParameterObject @PageableDefault(size = 20, sort = "id") Pageable pageable,
+      @Parameter(
+              description = "Filter employees by role (partial, case-insensitive)",
+              example = "Developer")
+          @RequestParam(required = false)
+          String role,
+      PagedResourcesAssembler<Employee> pagedAssembler) {
 
-    List<EntityModel<EmployeeResponse>> employees =
-        repository.findAll().stream().map(assembler::toModel).collect(Collectors.toList());
+    Page<Employee> employeesPage =
+        role == null
+            ? repository.findAll(pageable)
+            : repository.findByRoleContainingIgnoreCase(role, pageable);
 
-    return CollectionModel.of(
-        employees, linkTo(methodOn(EmployeeController.class).all()).withSelfRel());
+    return pagedAssembler.toModel(employeesPage, assembler);
   }
 
   @PostMapping
@@ -77,7 +86,9 @@ class EmployeeController {
       @Valid @RequestBody EmployeeRequest request) {
 
     Employee saved =
-        repository.save(new Employee(request.firstName(), request.lastName(), request.role()));
+        repository.save(
+            new Employee(
+                request.firstName(), request.lastName(), request.role(), request.address()));
 
     EntityModel<EmployeeResponse> entityModel = assembler.toModel(saved);
 
@@ -133,13 +144,15 @@ class EmployeeController {
       existingEmployee.setFirstName(request.firstName());
       existingEmployee.setLastName(request.lastName());
       existingEmployee.setRole(request.role());
+      existingEmployee.setAddress(request.address());
     }
 
     Employee saved =
         repository.save(
             existingEmployee != null
                 ? existingEmployee
-                : new Employee(request.firstName(), request.lastName(), request.role()));
+                : new Employee(
+                    request.firstName(), request.lastName(), request.role(), request.address()));
 
     EntityModel<EmployeeResponse> entityModel = assembler.toModel(saved);
 
