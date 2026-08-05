@@ -8,15 +8,24 @@ import fauzanyusuf.restapiinitialize.dto.EmployeeResponse;
 import fauzanyusuf.restapiinitialize.entity.Employee;
 import fauzanyusuf.restapiinitialize.exception.EmployeeNotFoundException;
 import fauzanyusuf.restapiinitialize.repository.EmployeeRepository;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.IanaLinkRelations;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Employee", description = "CRUD Operations for Employee Data")
 @RestController
 class EmployeeController {
 
@@ -29,6 +38,15 @@ class EmployeeController {
   }
 
   @GetMapping("/employees")
+  @Operation(
+      summary = "Select all employees",
+      description = "Return a list of all employees along with navigation links.")
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "The employee list was successfully retrieved")
+      })
   CollectionModel<EntityModel<EmployeeResponse>> all() {
 
     List<EntityModel<EmployeeResponse>> employees =
@@ -39,6 +57,19 @@ class EmployeeController {
   }
 
   @PostMapping("/employees")
+  @Operation(
+      summary = "Create a new employee",
+      description = "Create a new employee and restore the saved data.")
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "201",
+            description = "The employee has been successfully created"),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Invalid request body (required field is empty)",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+      })
   ResponseEntity<EntityModel<EmployeeResponse>> newEmployee(
       @Valid @RequestBody EmployeeRequest request) {
 
@@ -52,7 +83,19 @@ class EmployeeController {
   }
 
   @GetMapping("/employees/{id}")
-  EntityModel<EmployeeResponse> one(@PathVariable Long id) {
+  @Operation(
+      summary = "Retrieve an employee by ID",
+      description = "Retrieve employee data based on the given ID.")
+  @ApiResponses(
+      value = {
+        @ApiResponse(responseCode = "200", description = "Employee found"),
+        @ApiResponse(
+            responseCode = "404",
+            description = "Employee not found",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+      })
+  EntityModel<EmployeeResponse> one(
+      @Parameter(description = "Employee ID", example = "1") @PathVariable Long id) {
 
     Employee employee =
         repository.findById(id).orElseThrow(() -> new EmployeeNotFoundException(id));
@@ -61,8 +104,24 @@ class EmployeeController {
   }
 
   @PutMapping("/employees/{id}")
+  @Operation(
+      summary = "Replace all employee data",
+      description =
+          "Update all employee fields. If the ID does not exist, a new employee will be created.")
+  @ApiResponses(
+      value = {
+        @ApiResponse(responseCode = "200", description = "The employee was successfully replaced"),
+        @ApiResponse(
+            responseCode = "201",
+            description = "A new employee has been successfully created"),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Invalid request body (required field is empty)",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+      })
   EntityModel<EmployeeResponse> replaceEmployee(
-      @Valid @RequestBody EmployeeRequest request, @PathVariable Long id) {
+      @Valid @RequestBody EmployeeRequest request,
+      @Parameter(description = "Employee ID", example = "1") @PathVariable Long id) {
 
     Employee updated =
         repository
@@ -84,7 +143,21 @@ class EmployeeController {
   }
 
   @DeleteMapping("/employees/{id}")
-  void deleteEmployee(@PathVariable Long id) {
+  @Operation(
+      summary = "Delete employee",
+      description = "Delete the employee with the specified ID.")
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "204",
+            description = "The employee has been successfully deleted"),
+        @ApiResponse(
+            responseCode = "404",
+            description = "Employee not found",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+      })
+  void deleteEmployee(
+      @Parameter(description = "Employee ID", example = "1") @PathVariable Long id) {
     repository.deleteById(id);
   }
 }

@@ -23,8 +23,8 @@ class OrderControllerTests {
         .contentType(MediaType.APPLICATION_JSON)
         .body(
             """
-                        {"description":"MacBook Air"}
-                        """)
+                                {"description":"MacBook Air"}
+                                """)
         .exchange()
         .expectStatus()
         .isCreated()
@@ -73,10 +73,7 @@ class OrderControllerTests {
         .jsonPath("$.title")
         .isEqualTo("Conflict")
         .jsonPath("$.detail")
-        .value(
-            detail ->
-                assertDetail(
-                    detail, "You can't complete an order that is in the COMPLETED status"));
+        .value(this::assertDetail);
   }
 
   @Test
@@ -117,8 +114,8 @@ class OrderControllerTests {
             .contentType(MediaType.APPLICATION_JSON)
             .body(
                 """
-                        {"description":"%s"}
-                        """
+                                        {"description":"%s"}
+                                        """
                     .formatted(description))
             .exchange()
             .expectStatus()
@@ -128,9 +125,14 @@ class OrderControllerTests {
     return JsonPath.read(new String(body, StandardCharsets.UTF_8), "$.id");
   }
 
-  private void assertDetail(Object detail, String expected) {
-    if (!expected.equals(detail)) {
-      throw new AssertionError("Expected detail '" + expected + "' but was '" + detail + "'");
+  private void assertDetail(Object detail) {
+    if (!"You can't complete an order that is in the COMPLETED status".equals(detail)) {
+      throw new AssertionError(
+          "Expected detail '"
+              + "You can't complete an order that is in the COMPLETED status"
+              + "' but was '"
+              + detail
+              + "'");
     }
   }
 }
