@@ -1,5 +1,8 @@
 package fauzanyusuf.restapiinitialize.controller;
 
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
+
 import fauzanyusuf.restapiinitialize.dto.OrderResponse;
 import fauzanyusuf.restapiinitialize.entity.Order;
 import fauzanyusuf.restapiinitialize.entity.Status;
@@ -7,28 +10,27 @@ import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.server.RepresentationModelAssembler;
 import org.springframework.stereotype.Component;
 
-import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
-import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
-
 @Component
-class OrderModelAssembler implements RepresentationModelAssembler<Order, EntityModel<OrderResponse>> {
+class OrderModelAssembler
+    implements RepresentationModelAssembler<Order, EntityModel<OrderResponse>> {
 
-    @Override
-    public EntityModel<OrderResponse> toModel(Order order) {
-        EntityModel<OrderResponse> orderModel = EntityModel.of(OrderResponse.from(order),
+  @Override
+  public EntityModel<OrderResponse> toModel(Order order) {
+    EntityModel<OrderResponse> orderModel =
+        EntityModel.of(
+            OrderResponse.from(order),
+            linkTo(methodOn(OrderController.class).one(order.getId())).withSelfRel(),
+            linkTo(methodOn(OrderController.class).all()).withRel("orders"));
 
-                linkTo(methodOn(OrderController.class).one(order.getId())).withSelfRel(),
+    if (order.getStatus() == Status.IN_PROGRESS) {
 
-                linkTo(methodOn(OrderController.class).all()).withRel("orders"));
+      orderModel.add(
+          linkTo(methodOn(OrderController.class).cancel(order.getId())).withRel("cancel"));
 
-        if (order.getStatus() == Status.IN_PROGRESS) {
-
-            orderModel.add(linkTo(methodOn(OrderController.class).cancel(order.getId())).withRel("cancel"));
-
-            orderModel.add(linkTo(methodOn(OrderController.class).complete(order.getId())).withRel("complete"));
-
-        }
-
-        return orderModel;
+      orderModel.add(
+          linkTo(methodOn(OrderController.class).complete(order.getId())).withRel("complete"));
     }
+
+    return orderModel;
+  }
 }

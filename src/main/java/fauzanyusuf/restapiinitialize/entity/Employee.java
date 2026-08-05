@@ -13,20 +13,18 @@ import lombok.*;
 @Entity
 public class Employee {
 
-    private @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
-    private String firstName;
-    private String lastName;
-    private String role;
+  private @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
+  private String firstName;
+  private String lastName;
+  private String role;
 
-    public Employee(String firstName, String lastName, String role) {
-        this.firstName = firstName;
-        this.lastName = lastName;
-        this.role = role;
-    }
+  public Employee(String firstName, String lastName, String role) {
+    this.firstName = firstName;
+    this.lastName = lastName;
+    this.role = role;
+  }
 
-    public String getName() {
-        return firstName + " " + lastName;
-    }
-
+  public String getName() {
+    return firstName + " " + lastName;
+  }
 }
