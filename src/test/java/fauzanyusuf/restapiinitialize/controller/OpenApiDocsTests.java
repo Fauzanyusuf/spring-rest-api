@@ -39,4 +39,33 @@ class OpenApiDocsTests {
         JsonPath.read(json, "$.paths./orders/{id}/complete").toString().contains("put"),
         "order complete path should be documented");
   }
+
+  @Test
+  void apiDocsShouldDocumentAddressAndPagination() {
+    byte[] body =
+        client
+            .get()
+            .uri("/v3/api-docs")
+            .exchange()
+            .expectStatus()
+            .isOk()
+            .returnResult()
+            .getResponseBodyContent();
+
+    String json = new String(body, StandardCharsets.UTF_8);
+    assertTrue(
+        JsonPath.read(json, "$.components.schemas.EntityModelEmployeeResponse.properties.address")
+            .toString()
+            .contains("address"),
+        "EmployeeResponse should document the address field");
+    assertTrue(
+        JsonPath.read(json, "$.paths./employees.get.parameters").toString().contains("page"),
+        "GET /employees should document the page parameter");
+    assertTrue(
+        JsonPath.read(json, "$.paths./employees.get.parameters").toString().contains("role"),
+        "GET /employees should document the role filter parameter");
+    assertTrue(
+        JsonPath.read(json, "$.paths./orders.get.parameters").toString().contains("status"),
+        "GET /orders should document the status filter parameter");
+  }
 }

@@ -57,7 +57,7 @@ class EmployeeController {
               example = "Developer")
           @RequestParam(required = false)
           String role,
-      PagedResourcesAssembler<Employee> pagedAssembler) {
+      @Parameter(hidden = true) PagedResourcesAssembler<Employee> pagedAssembler) {
 
     Page<Employee> employeesPage =
         role == null

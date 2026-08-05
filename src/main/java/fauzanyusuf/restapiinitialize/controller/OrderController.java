@@ -59,7 +59,7 @@ class OrderController {
       @Parameter(description = "Filter orders by exact status", example = "IN_PROGRESS")
           @RequestParam(required = false)
           Status status,
-      PagedResourcesAssembler<Order> pagedAssembler) {
+      @Parameter(hidden = true) PagedResourcesAssembler<Order> pagedAssembler) {
 
     Page<Order> ordersPage =
         status == null
