@@ -48,7 +48,13 @@ class EmployeeControllerTests {
             href ->
                 assertTrue(
                     href.toString().matches("http://localhost:\\d+/employees/\\d+"),
-                    "self link should point to the created employee, but was: " + href));
+                    "self link should point to the created employee, but was: " + href))
+        .jsonPath("$._links.employees.href")
+        .value(
+            href ->
+                assertTrue(
+                    href.toString().endsWith("/employees{?role}"),
+                    "collection link should stay templated, but was: " + href));
   }
 
   @Test
@@ -229,6 +235,8 @@ class EmployeeControllerTests {
 
   @Test
   void employeeListShouldBePaged() {
+    createEmployee("Paged", "Employee", "Tester");
+
     client
         .get()
         .uri("/employees")
@@ -288,6 +296,73 @@ class EmployeeControllerTests {
           roles.get(i - 1).compareTo(roles.get(i)) >= 0,
           "roles should be sorted descending: " + roles);
     }
+  }
+
+  @Test
+  void employeeListWithUnknownSortPropertyShouldReturnBadRequest() {
+    client
+        .get()
+        .uri("/employees?sort=name,asc")
+        .exchange()
+        .expectStatus()
+        .isBadRequest()
+        .expectBody()
+        .jsonPath("$.status")
+        .isEqualTo(400)
+        .jsonPath("$.title")
+        .isEqualTo("Bad Request")
+        .jsonPath("$.detail")
+        .value(
+            detail -> {
+              String message = detail.toString();
+              assertTrue(
+                  message.contains("'name'"),
+                  "detail should mention the offending property, but was: " + message);
+              for (String property : List.of("id", "firstName", "lastName", "role", "address")) {
+                assertTrue(
+                    message.contains(property),
+                    "detail should list '" + property + "' as allowed, but was: " + message);
+              }
+            });
+  }
+
+  @Test
+  void employeeListWithNestedSortPathOnNonAssociationShouldReturnBadRequest() {
+    client
+        .get()
+        .uri("/employees?sort=role.id,asc")
+        .exchange()
+        .expectStatus()
+        .isBadRequest()
+        .expectBody()
+        .jsonPath("$.status")
+        .isEqualTo(400);
+  }
+
+  @Test
+  void employeeListWithInvalidSortDirectionShouldReturnBadRequest() {
+    client
+        .get()
+        .uri("/employees?sort=id,foo")
+        .exchange()
+        .expectStatus()
+        .isBadRequest()
+        .expectBody()
+        .jsonPath("$.status")
+        .isEqualTo(400);
+  }
+
+  @Test
+  void employeeListShouldSupportMultipleSortProperties() {
+    client
+        .get()
+        .uri("/employees?sort=firstName,asc&sort=role,desc&size=5")
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectBody()
+        .jsonPath("$._embedded.employeeList")
+        .isArray();
   }
 
   private Integer createEmployee(String firstName, String lastName, String role) {

@@ -41,7 +41,13 @@ class OrderControllerTests {
         .jsonPath("$._links.complete.href")
         .exists()
         .jsonPath("$._links.cancel.href")
-        .exists();
+        .exists()
+        .jsonPath("$._links.orders.href")
+        .value(
+            href ->
+                assertTrue(
+                    href.toString().endsWith("/orders{?status}"),
+                    "collection link should stay templated, but was: " + href));
   }
 
   @Test
@@ -133,11 +139,10 @@ class OrderControllerTests {
             .returnResult()
             .getResponseBodyContent();
 
-    @SuppressWarnings("unchecked")
     List<String> statuses =
         JsonPath.read(new String(body, StandardCharsets.UTF_8), "$._embedded.orderList[*].status");
     assertTrue(
-        statuses.stream().allMatch(s -> "IN_PROGRESS".equals(s)),
+        statuses.stream().allMatch("IN_PROGRESS"::equals),
         "all returned orders should be IN_PROGRESS: " + statuses);
   }
 
@@ -148,6 +153,8 @@ class OrderControllerTests {
 
   @Test
   void orderListShouldBePaged() {
+    createOrder("Paged Order");
+
     client
         .get()
         .uri("/orders")
@@ -163,6 +170,47 @@ class OrderControllerTests {
         .exists()
         .jsonPath("$._embedded.orderList")
         .isArray();
+  }
+
+  @Test
+  void orderListWithUnknownSortPropertyShouldReturnBadRequest() {
+    client
+        .get()
+        .uri("/orders?sort=name,asc")
+        .exchange()
+        .expectStatus()
+        .isBadRequest()
+        .expectBody()
+        .jsonPath("$.status")
+        .isEqualTo(400)
+        .jsonPath("$.title")
+        .isEqualTo("Bad Request")
+        .jsonPath("$.detail")
+        .value(
+            detail -> {
+              String message = detail.toString();
+              assertTrue(
+                  message.contains("'name'"),
+                  "detail should mention the offending property, but was: " + message);
+              for (String property : List.of("id", "description", "status")) {
+                assertTrue(
+                    message.contains(property),
+                    "detail should list '" + property + "' as allowed, but was: " + message);
+              }
+            });
+  }
+
+  @Test
+  void orderListWithInvalidSortDirectionShouldReturnBadRequest() {
+    client
+        .get()
+        .uri("/orders?sort=id,foo")
+        .exchange()
+        .expectStatus()
+        .isBadRequest()
+        .expectBody()
+        .jsonPath("$.status")
+        .isEqualTo(400);
   }
 
   private Integer createOrder(String description) {

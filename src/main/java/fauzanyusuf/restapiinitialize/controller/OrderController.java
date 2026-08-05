@@ -10,6 +10,7 @@ import fauzanyusuf.restapiinitialize.entity.Status;
 import fauzanyusuf.restapiinitialize.exception.OrderConflictException;
 import fauzanyusuf.restapiinitialize.exception.OrderNotFoundException;
 import fauzanyusuf.restapiinitialize.repository.OrderRepository;
+import fauzanyusuf.restapiinitialize.validation.SortPropertyValidator;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -37,22 +38,33 @@ class OrderController {
 
   private final OrderRepository orderRepository;
   private final OrderModelAssembler assembler;
+  private final SortPropertyValidator sortPropertyValidator;
 
-  OrderController(OrderRepository orderRepository, OrderModelAssembler assembler) {
+  OrderController(
+      OrderRepository orderRepository,
+      OrderModelAssembler assembler,
+      SortPropertyValidator sortPropertyValidator) {
     this.orderRepository = orderRepository;
     this.assembler = assembler;
+    this.sortPropertyValidator = sortPropertyValidator;
   }
 
   @GetMapping
   @Operation(
       summary = "Take all orders",
       description =
-          "Returns a pageable list of all orders along with navigation links. Filter by exact status.")
+          "Returns a pageable list of all orders along with navigation links. "
+              + "Filter by exact status. "
+              + "Sortable properties are the order's persistent fields (id, description, status).")
   @ApiResponses(
       value = {
         @ApiResponse(
             responseCode = "200",
-            description = "The order list was successfully retrieved")
+            description = "The order list was successfully retrieved"),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Invalid status or sort parameter",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
       })
   PagedModel<EntityModel<OrderResponse>> all(
       @ParameterObject @PageableDefault(size = 20, sort = "id") Pageable pageable,
@@ -60,6 +72,8 @@ class OrderController {
           @RequestParam(required = false)
           Status status,
       @Parameter(hidden = true) PagedResourcesAssembler<Order> pagedAssembler) {
+
+    sortPropertyValidator.validate(pageable, Order.class, "orders");
 
     Page<Order> ordersPage =
         status == null

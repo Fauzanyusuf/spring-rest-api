@@ -5,6 +5,7 @@ import fauzanyusuf.restapiinitialize.dto.EmployeeResponse;
 import fauzanyusuf.restapiinitialize.entity.Employee;
 import fauzanyusuf.restapiinitialize.exception.EmployeeNotFoundException;
 import fauzanyusuf.restapiinitialize.repository.EmployeeRepository;
+import fauzanyusuf.restapiinitialize.validation.SortPropertyValidator;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -33,22 +34,34 @@ class EmployeeController {
 
   private final EmployeeRepository repository;
   private final EmployeeModelAssembler assembler;
+  private final SortPropertyValidator sortPropertyValidator;
 
-  EmployeeController(EmployeeRepository repository, EmployeeModelAssembler assembler) {
+  EmployeeController(
+      EmployeeRepository repository,
+      EmployeeModelAssembler assembler,
+      SortPropertyValidator sortPropertyValidator) {
     this.repository = repository;
     this.assembler = assembler;
+    this.sortPropertyValidator = sortPropertyValidator;
   }
 
   @GetMapping
   @Operation(
       summary = "Select all employees",
       description =
-          "Return a pageable list of all employees along with navigation links. Filter by role (partial, case-insensitive match).")
+          "Return a pageable list of all employees along with navigation links. "
+              + "Filter by role (partial, case-insensitive). "
+              + "Sortable properties are the employee's persistent fields (id, firstName, lastName, role, address); "
+              + "the computed name field cannot be used for sorting.")
   @ApiResponses(
       value = {
         @ApiResponse(
             responseCode = "200",
-            description = "The employee list was successfully retrieved")
+            description = "The employee list was successfully retrieved"),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Invalid sort property or filter parameter",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
       })
   PagedModel<EntityModel<EmployeeResponse>> all(
       @ParameterObject @PageableDefault(size = 20, sort = "id") Pageable pageable,
@@ -59,11 +72,12 @@ class EmployeeController {
           String role,
       @Parameter(hidden = true) PagedResourcesAssembler<Employee> pagedAssembler) {
 
+    sortPropertyValidator.validate(pageable, Employee.class, "employees");
+
     Page<Employee> employeesPage =
         role == null
             ? repository.findAll(pageable)
             : repository.findByRoleContainingIgnoreCase(role, pageable);
-
     return pagedAssembler.toModel(employeesPage, assembler);
   }
 

@@ -68,4 +68,35 @@ class OpenApiDocsTests {
         JsonPath.read(json, "$.paths./orders.get.parameters").toString().contains("status"),
         "GET /orders should document the status filter parameter");
   }
+
+  @Test
+  void apiDocsShouldDocumentBadRequestResponsesAndSortableProperties() {
+    byte[] body =
+        client
+            .get()
+            .uri("/v3/api-docs")
+            .exchange()
+            .expectStatus()
+            .isOk()
+            .returnResult()
+            .getResponseBodyContent();
+
+    String json = new String(body, StandardCharsets.UTF_8);
+    String employeeGetResponses =
+        JsonPath.read(json, "$.paths./employees.get.responses").toString();
+    assertTrue(
+        employeeGetResponses.contains("400={"),
+        "GET /employees should document the 400 response, but responses were: "
+            + employeeGetResponses);
+    String orderGetResponses = JsonPath.read(json, "$.paths./orders.get.responses").toString();
+    assertTrue(
+        orderGetResponses.contains("400={"),
+        "GET /orders should document the 400 response, but responses were: " + orderGetResponses);
+    assertTrue(
+        JsonPath.read(json, "$.paths./employees.get.description").toString().contains("Sortable"),
+        "GET /employees should document the sortable properties");
+    assertTrue(
+        JsonPath.read(json, "$.paths./orders.get.description").toString().contains("Sortable"),
+        "GET /orders should document the sortable properties");
+  }
 }

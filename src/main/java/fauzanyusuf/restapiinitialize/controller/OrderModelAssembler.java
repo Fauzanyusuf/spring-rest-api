@@ -6,12 +6,15 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 import fauzanyusuf.restapiinitialize.dto.OrderResponse;
 import fauzanyusuf.restapiinitialize.entity.Order;
 import fauzanyusuf.restapiinitialize.entity.Status;
-import org.springframework.data.domain.Pageable;
+import org.jspecify.annotations.NullMarked;
 import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.Link;
+import org.springframework.hateoas.UriTemplate;
 import org.springframework.hateoas.server.RepresentationModelAssembler;
 import org.springframework.stereotype.Component;
 
 @Component
+@NullMarked
 class OrderModelAssembler
     implements RepresentationModelAssembler<Order, EntityModel<OrderResponse>> {
 
@@ -21,8 +24,7 @@ class OrderModelAssembler
         EntityModel.of(
             OrderResponse.from(order),
             linkTo(methodOn(OrderController.class).one(order.getId())).withSelfRel(),
-            linkTo(methodOn(OrderController.class).all(Pageable.unpaged(), null, null))
-                .withRel("orders"));
+            Link.of(UriTemplate.of(linkTo(OrderController.class).toUri() + "{?status}"), "orders"));
 
     if (order.getStatus() == Status.IN_PROGRESS) {
 
