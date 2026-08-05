@@ -1,7 +1,10 @@
 package fauzanyusuf.restapiinitialize.controller;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
@@ -104,6 +107,62 @@ class OrderControllerTests {
         .isEqualTo(404)
         .jsonPath("$.detail")
         .isEqualTo("Could not find order with id 999999");
+  }
+
+  @Test
+  void orderListShouldFilterByStatus() {
+    client
+        .post()
+        .uri("/orders")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(
+            """
+                        {"description":"Filter Test Order"}
+                        """)
+        .exchange()
+        .expectStatus()
+        .isCreated();
+
+    byte[] body =
+        client
+            .get()
+            .uri("/orders?status=IN_PROGRESS")
+            .exchange()
+            .expectStatus()
+            .isOk()
+            .returnResult()
+            .getResponseBodyContent();
+
+    @SuppressWarnings("unchecked")
+    List<String> statuses =
+        JsonPath.read(new String(body, StandardCharsets.UTF_8), "$._embedded.orderList[*].status");
+    assertTrue(
+        statuses.stream().allMatch(s -> "IN_PROGRESS".equals(s)),
+        "all returned orders should be IN_PROGRESS: " + statuses);
+  }
+
+  @Test
+  void orderListWithInvalidStatusShouldReturnBadRequest() {
+    client.get().uri("/orders?status=NOT_A_STATUS").exchange().expectStatus().isBadRequest();
+  }
+
+  @Test
+  void orderListShouldBePaged() {
+    client
+        .get()
+        .uri("/orders")
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectBody()
+        .jsonPath("$.page.number")
+        .isEqualTo(0)
+        .jsonPath("$.page.size")
+        .isEqualTo(20)
+        .jsonPath("$._links.self.href")
+        .exists()
+        .jsonPath("$._embedded.orderList")
+        .isArray();
   }
 
   private Integer createOrder(String description) {
