@@ -7,7 +7,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface EmployeeRepository extends JpaRepository<Employee, Long> {
 
-  boolean existsByFirstNameAndLastName(String firstName, String lastName);
-
   Page<Employee> findByRoleContainingIgnoreCase(String role, Pageable pageable);
 }
