@@ -17,11 +17,19 @@ public class Employee {
   private String firstName;
   private String lastName;
   private String role;
+  private String address;
 
   public Employee(String firstName, String lastName, String role) {
     this.firstName = firstName;
     this.lastName = lastName;
     this.role = role;
+  }
+
+  public Employee(String firstName, String lastName, String role, String address) {
+    this.firstName = firstName;
+    this.lastName = lastName;
+    this.role = role;
+    this.address = address;
   }
 
   public String getName() {

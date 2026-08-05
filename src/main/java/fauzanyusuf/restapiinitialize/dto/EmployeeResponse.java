@@ -11,7 +11,8 @@ public record EmployeeResponse(
     @Schema(description = "Employee's first name", example = "Fauzan") String firstName,
     @Schema(description = "Employee's last name", example = "Yusuf") String lastName,
     @Schema(description = "Employee's full name", example = "Fauzan Yusuf") String name,
-    @Schema(description = "Employee position", example = "Developer") String role) {
+    @Schema(description = "Employee position", example = "Developer") String role,
+    @Schema(description = "Employee's address", example = "Jl. Merdeka No. 1") String address) {
 
   public static EmployeeResponse from(Employee employee) {
     return new EmployeeResponse(
@@ -19,6 +20,7 @@ public record EmployeeResponse(
         employee.getFirstName(),
         employee.getLastName(),
         employee.getName(),
-        employee.getRole());
+        employee.getRole(),
+        employee.getAddress());
   }
 }
