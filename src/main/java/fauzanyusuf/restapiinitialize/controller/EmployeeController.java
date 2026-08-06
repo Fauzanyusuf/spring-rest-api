@@ -3,9 +3,8 @@ package fauzanyusuf.restapiinitialize.controller;
 import fauzanyusuf.restapiinitialize.dto.EmployeeRequest;
 import fauzanyusuf.restapiinitialize.dto.EmployeeResponse;
 import fauzanyusuf.restapiinitialize.entity.Employee;
-import fauzanyusuf.restapiinitialize.exception.EmployeeNotFoundException;
-import fauzanyusuf.restapiinitialize.repository.EmployeeRepository;
-import fauzanyusuf.restapiinitialize.validation.SortPropertyValidator;
+import fauzanyusuf.restapiinitialize.service.EmployeeReplaceResult;
+import fauzanyusuf.restapiinitialize.service.EmployeeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -32,17 +31,12 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/employees")
 class EmployeeController {
 
-  private final EmployeeRepository repository;
+  private final EmployeeService service;
   private final EmployeeModelAssembler assembler;
-  private final SortPropertyValidator sortPropertyValidator;
 
-  EmployeeController(
-      EmployeeRepository repository,
-      EmployeeModelAssembler assembler,
-      SortPropertyValidator sortPropertyValidator) {
-    this.repository = repository;
+  EmployeeController(EmployeeService service, EmployeeModelAssembler assembler) {
+    this.service = service;
     this.assembler = assembler;
-    this.sortPropertyValidator = sortPropertyValidator;
   }
 
   @GetMapping
@@ -72,12 +66,7 @@ class EmployeeController {
           String role,
       @Parameter(hidden = true) PagedResourcesAssembler<Employee> pagedAssembler) {
 
-    sortPropertyValidator.validate(pageable, Employee.class, "employees");
-
-    Page<Employee> employeesPage =
-        role == null
-            ? repository.findAll(pageable)
-            : repository.findByRoleContainingIgnoreCase(role, pageable);
+    Page<Employee> employeesPage = service.findAll(pageable, role);
     return pagedAssembler.toModel(employeesPage, assembler);
   }
 
@@ -99,10 +88,7 @@ class EmployeeController {
   ResponseEntity<EntityModel<EmployeeResponse>> newEmployee(
       @Valid @RequestBody EmployeeRequest request) {
 
-    Employee saved =
-        repository.save(
-            new Employee(
-                request.firstName(), request.lastName(), request.role(), request.address()));
+    Employee saved = service.create(request);
 
     EntityModel<EmployeeResponse> entityModel = assembler.toModel(saved);
 
@@ -125,10 +111,7 @@ class EmployeeController {
   EntityModel<EmployeeResponse> one(
       @Parameter(description = "Employee ID", example = "1") @PathVariable Long id) {
 
-    Employee employee =
-        repository.findById(id).orElseThrow(() -> new EmployeeNotFoundException(id));
-
-    return assembler.toModel(employee);
+    return assembler.toModel(service.findById(id));
   }
 
   @PutMapping("/{id}")
@@ -152,25 +135,11 @@ class EmployeeController {
       @Valid @RequestBody EmployeeRequest request,
       @Parameter(description = "Employee ID", example = "1") @PathVariable Long id) {
 
-    Employee existingEmployee = repository.findById(id).orElse(null);
-
-    if (existingEmployee != null) {
-      existingEmployee.setFirstName(request.firstName());
-      existingEmployee.setLastName(request.lastName());
-      existingEmployee.setRole(request.role());
-      existingEmployee.setAddress(request.address());
-    }
-
-    Employee saved =
-        repository.save(
-            existingEmployee != null
-                ? existingEmployee
-                : new Employee(
-                    request.firstName(), request.lastName(), request.role(), request.address()));
-
+    EmployeeReplaceResult result = service.replace(id, request);
+    Employee saved = result.employee();
     EntityModel<EmployeeResponse> entityModel = assembler.toModel(saved);
 
-    if (existingEmployee == null) {
+    if (result.created()) {
       return ResponseEntity.created(entityModel.getRequiredLink(IanaLinkRelations.SELF).toUri())
           .body(entityModel);
     }
@@ -194,10 +163,7 @@ class EmployeeController {
       })
   ResponseEntity<Void> deleteEmployee(
       @Parameter(description = "Employee ID", example = "1") @PathVariable Long id) {
-    Employee employee =
-        repository.findById(id).orElseThrow(() -> new EmployeeNotFoundException(id));
-
-    repository.delete(employee);
+    service.delete(id);
     return ResponseEntity.noContent().build();
   }
 }

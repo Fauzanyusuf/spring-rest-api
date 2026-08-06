@@ -7,10 +7,7 @@ import fauzanyusuf.restapiinitialize.dto.OrderRequest;
 import fauzanyusuf.restapiinitialize.dto.OrderResponse;
 import fauzanyusuf.restapiinitialize.entity.Order;
 import fauzanyusuf.restapiinitialize.entity.Status;
-import fauzanyusuf.restapiinitialize.exception.OrderConflictException;
-import fauzanyusuf.restapiinitialize.exception.OrderNotFoundException;
-import fauzanyusuf.restapiinitialize.repository.OrderRepository;
-import fauzanyusuf.restapiinitialize.validation.SortPropertyValidator;
+import fauzanyusuf.restapiinitialize.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -36,17 +33,12 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/orders")
 class OrderController {
 
-  private final OrderRepository orderRepository;
+  private final OrderService service;
   private final OrderModelAssembler assembler;
-  private final SortPropertyValidator sortPropertyValidator;
 
-  OrderController(
-      OrderRepository orderRepository,
-      OrderModelAssembler assembler,
-      SortPropertyValidator sortPropertyValidator) {
-    this.orderRepository = orderRepository;
+  OrderController(OrderService service, OrderModelAssembler assembler) {
+    this.service = service;
     this.assembler = assembler;
-    this.sortPropertyValidator = sortPropertyValidator;
   }
 
   @GetMapping
@@ -73,12 +65,7 @@ class OrderController {
           Status status,
       @Parameter(hidden = true) PagedResourcesAssembler<Order> pagedAssembler) {
 
-    sortPropertyValidator.validate(pageable, Order.class, "orders");
-
-    Page<Order> ordersPage =
-        status == null
-            ? orderRepository.findAll(pageable)
-            : orderRepository.findByStatus(status, pageable);
+    Page<Order> ordersPage = service.findAll(pageable, status);
 
     return pagedAssembler.toModel(ordersPage, assembler);
   }
@@ -97,9 +84,7 @@ class OrderController {
       })
   EntityModel<OrderResponse> one(
       @Parameter(description = "Order ID", example = "1") @PathVariable Long id) {
-    Order order = orderRepository.findById(id).orElseThrow(() -> new OrderNotFoundException(id));
-
-    return assembler.toModel(order);
+    return assembler.toModel(service.findById(id));
   }
 
   @PostMapping
@@ -119,7 +104,7 @@ class OrderController {
       })
   ResponseEntity<EntityModel<OrderResponse>> newOrder(@Valid @RequestBody OrderRequest request) {
 
-    Order saved = orderRepository.save(new Order(request.description(), Status.IN_PROGRESS));
+    Order saved = service.create(request);
 
     return ResponseEntity.created(
             linkTo(methodOn(OrderController.class).one(saved.getId())).toUri())
@@ -146,15 +131,7 @@ class OrderController {
   ResponseEntity<EntityModel<OrderResponse>> complete(
       @Parameter(description = "Order ID", example = "1") @PathVariable Long id) {
 
-    Order order = orderRepository.findById(id).orElseThrow(() -> new OrderNotFoundException(id));
-
-    if (order.getStatus() != Status.IN_PROGRESS) {
-      throw new OrderConflictException(
-          "You can't complete an order that is in the " + order.getStatus() + " status");
-    }
-
-    order.setStatus(Status.COMPLETED);
-    return ResponseEntity.ok(assembler.toModel(orderRepository.save(order)));
+    return ResponseEntity.ok(assembler.toModel(service.complete(id)));
   }
 
   @DeleteMapping("/{id}/cancel")
@@ -177,14 +154,6 @@ class OrderController {
   ResponseEntity<EntityModel<OrderResponse>> cancel(
       @Parameter(description = "Order ID", example = "1") @PathVariable Long id) {
 
-    Order order = orderRepository.findById(id).orElseThrow(() -> new OrderNotFoundException(id));
-
-    if (order.getStatus() != Status.IN_PROGRESS) {
-      throw new OrderConflictException(
-          "You can't cancel an order that is in the " + order.getStatus() + " status");
-    }
-
-    order.setStatus(Status.CANCELLED);
-    return ResponseEntity.ok(assembler.toModel(orderRepository.save(order)));
+    return ResponseEntity.ok(assembler.toModel(service.cancel(id)));
   }
 }
