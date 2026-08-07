@@ -35,6 +35,18 @@ public class ApiExceptionHandler {
   }
 
   @SuppressWarnings("unused")
+  @ExceptionHandler(DivisionByZeroException.class)
+  ProblemDetail handleDivisionByZero(DivisionByZeroException ex) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+  }
+
+  @SuppressWarnings("unused")
+  @ExceptionHandler(InvalidExpressionException.class)
+  ProblemDetail handleInvalidExpression(InvalidExpressionException ex) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+  }
+
+  @SuppressWarnings("unused")
   @ExceptionHandler(PropertyReferenceException.class)
   ProblemDetail handlePropertyReference(PropertyReferenceException ex) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
